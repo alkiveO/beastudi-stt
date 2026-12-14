@@ -18,7 +18,6 @@ class ShowMonitoring extends Component
 {
     use WithFileUploads;
 
-    // ... (Property lainnya tetap sama) ...
     public $semester_select;
     public $periode_select;
 
@@ -55,18 +54,45 @@ class ShowMonitoring extends Component
         'simpanTolak' => 'simpanTolak',
     ];
 
-    protected $rules = [
-        'tanggal_isi' => 'required',
-        'semester' => 'required',
-        'ipk' => 'required|numeric|between:0,4.00',
-        'ips' => 'required|numeric|between:0,4.00',
-        'pembimbing_akademik_id' => 'required|exists:pembimbing_akademik,id',
-        'periode_id' => 'required|exists:periode,id',
-        'kontribusi_khusus_id' => 'required|exists:kontribusi_khusus,id',
-        'deskripsi_capaian' => 'nullable|max:500',
-        'deskripsi_kendala' => 'nullable|max:500',
-        'deskripsi_rencana' => 'nullable|max:500',
-    ];
+    protected function rules()
+    {
+        return [
+            'tanggal_isi' => 'required',
+            'semester' => 'required',
+            'ipk' => 'required|numeric|between:0,4.00',
+            'ips' => 'required|numeric|between:0,4.00',
+            'pembimbing_akademik_id' => 'required|exists:pembimbing_akademik,id',
+            'periode_id' => 'required|exists:periode,id',
+            'kontribusi_khusus_id' => 'required|exists:kontribusi_khusus,id',
+
+            'deskripsi_capaian' => [
+                'nullable',
+                function ($attribute, $value, $fail) {
+                    if (preg_match_all('/\S+/u', trim($value ?? '')) > 500) {
+                        $fail('Deskripsi capaian maksimal 500 kata.');
+                    }
+                },
+            ],
+
+            'deskripsi_kendala' => [
+                'nullable',
+                function ($attribute, $value, $fail) {
+                    if (preg_match_all('/\S+/u', trim($value ?? '')) > 500) {
+                        $fail('Deskripsi kendala maksimal 500 kata.');
+                    }
+                },
+            ],
+
+            'deskripsi_rencana' => [
+                'nullable',
+                function ($attribute, $value, $fail) {
+                    if (preg_match_all('/\S+/u', trim($value ?? '')) > 500) {
+                        $fail('Deskripsi rencana maksimal 500 kata.');
+                    }
+                },
+            ],
+        ];
+    }
 
     protected $messages = [
         'tanggal_isi.required' => 'Tanggal isi wajib diisi',
@@ -80,16 +106,20 @@ class ShowMonitoring extends Component
         'pembimbing_akademik_id.required' => 'Pembimbing Akademik wajib dipilih',
         'periode_id.required' => 'Periode wajib dipilih',
         'kontribusi_khusus_id.required' => 'Kontribusi Khusus wajib dipilih',
-        'deskripsi_capaian.max' => 'Deskripsi capaian maksimal 500 karakter',
-        'deskripsi_kendala.max' => 'Deskripsi kendala maksimal 500 karakter',
-        'deskripsi_rencana.max' => 'Deskripsi rencana maksimal 500 karakter',
     ];
 
     public function mount($nim)
     {
         $this->nim = $nim;
-        $this->mahasiswa = Mahasiswa::query()->where('nim', $nim)->firstOrFail();
-        $program_studi = ProgramStudi::query()->where('nama', 'like', '%' . $this->mahasiswa->program_studi . '%')->first();
+
+        $this->mahasiswa = Mahasiswa::query()
+            ->where('nim', $nim)
+            ->firstOrFail();
+
+        $program_studi = ProgramStudi::query()
+            ->where('nama', 'like', '%' . $this->mahasiswa->program_studi . '%')
+            ->first();
+
         $this->program_studi_nama = $program_studi ? $program_studi->nama : null;
     }
 
@@ -100,6 +130,7 @@ class ShowMonitoring extends Component
                 if ($item->id == $prestasiId) {
                     return $item->fresh(['kategori_prestasi']);
                 }
+
                 return $item;
             });
         }
@@ -109,6 +140,7 @@ class ShowMonitoring extends Component
     {
         $this->semester = $value;
         $this->resetValidation();
+
         if ($this->semester && $this->periode_id) {
             $this->setMonitoring();
         }
@@ -118,6 +150,7 @@ class ShowMonitoring extends Component
     {
         $this->periode_id = $value;
         $this->resetValidation();
+
         if ($this->semester && $this->periode_id) {
             $this->setMonitoring();
         }
@@ -132,7 +165,6 @@ class ShowMonitoring extends Component
             ->first();
 
         if (! $this->monitoring) {
-            // PERBAIKAN 1: Tambahkan 'file_spb' dan 'file_lpj' ke reset agar hilang saat pindah semester kosong
             $this->reset([
                 'tanggal_isi',
                 'ips',
@@ -142,8 +174,8 @@ class ShowMonitoring extends Component
                 'deskripsi_capaian',
                 'deskripsi_kendala',
                 'deskripsi_rencana',
-                'file_spb', // Reset file
-                'file_lpj',  // Reset file
+                'file_spb',
+                'file_lpj',
                 'status_file_spb',
                 'keterangan_file_spb',
                 'status_file_lpj',
@@ -160,11 +192,11 @@ class ShowMonitoring extends Component
             $this->ipk = $this->monitoring->ipk;
             $this->pembimbing_akademik_id = $this->monitoring->pembimbing_akademik_id;
             $this->kontribusi_khusus_id = $this->monitoring->kontribusi_khusus_id;
+
             $this->deskripsi_capaian = $this->monitoring->deskripsi_capaian;
             $this->deskripsi_kendala = $this->monitoring->deskripsi_kendala;
             $this->deskripsi_rencana = $this->monitoring->deskripsi_rencana;
-            
-            // Isi variabel file dari database
+
             $this->file_spb = $this->monitoring->file_spb;
             $this->file_lpj = $this->monitoring->file_lpj;
 
@@ -326,15 +358,12 @@ class ShowMonitoring extends Component
         try {
             $this->validate();
         } catch (ValidationException $e) {
-            // PERBAIKAN 2: Mengambil list error untuk ditampilkan di Popup
             $allErrors = $e->validator->errors()->all();
-            
-            // Format pesan menjadi list string (contoh: "- IPK wajib diisi")
+
             $errorMessageString = "Mohon lengkapi data berikut:\n" . implode("\n- ", $allErrors);
-            
+
             $this->emit('alert', 'Validasi Gagal', $errorMessageString, 'error');
-            
-            // Lempar kembali error agar view tetap merah (field highlighting)
+
             throw $e;
         }
 
@@ -354,7 +383,7 @@ class ShowMonitoring extends Component
                 'kontribusi_khusus_id' => $this->kontribusi_khusus_id,
                 'deskripsi_capaian' => $this->deskripsi_capaian,
                 'deskripsi_kendala' => $this->deskripsi_kendala,
-                'deskripsi_rencana' => $this->deskripsi_rencana
+                'deskripsi_rencana' => $this->deskripsi_rencana,
             ]
         );
 

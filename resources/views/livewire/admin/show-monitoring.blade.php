@@ -146,7 +146,8 @@
                                         <label for="deskripsi_capaian" class="form-label text-dark">
                                             Capaian Semester
                                         </label>
-                                        <textarea class="form-control monitoring" id="deskripsi_capaian" autocomplete="off" wire:model.debounce='deskripsi_capaian' style="resize:none;" maxLength='500' placeholder="Ceritakan capaianmu di semester ini maks. 500 kata"></textarea>
+                                        <textarea class="form-control monitoring" id="deskripsi_capaian" autocomplete="off" wire:model.debounce='deskripsi_capaian' style="resize:none;" data-word-counter placeholder="Ceritakan capaianmu di semester ini maks. 500 kata"></textarea>
+                                        <small class="text-muted d-block text-end mb-1" data-word-count-for="deskripsi_capaian">0 / 500 kata</small>
                                         <span class="required text-danger">@error('deskripsi_capaian') {{ $message }} @enderror</span>
                                     </div>
                                 </div>
@@ -157,7 +158,8 @@
                                         <label for="deskripsi_kendala" class="form-label text-dark">
                                             Kendala Semester
                                         </label>
-                                        <textarea class="form-control monitoring" id="deskripsi_kendala" autocomplete="off" wire:model.debounce='deskripsi_kendala' style="resize:none;" maxLength='500' placeholder="Ceritakan kendalamu di semester ini maks. 500 kata"></textarea>
+                                        <textarea class="form-control monitoring" id="deskripsi_kendala" autocomplete="off" wire:model.debounce='deskripsi_kendala' style="resize:none;" data-word-counter placeholder="Ceritakan kendalamu di semester ini maks. 500 kata"></textarea>
+                                        <small class="text-muted d-block text-end mb-1" data-word-count-for="deskripsi_kendala">0 / 500 kata</small>
                                         <span class="required text-danger">@error('deskripsi_kendala') {{ $message }} @enderror</span>
                                     </div>
                                 </div>
@@ -168,7 +170,8 @@
                                         <label for="deskripsi_rencana" class="form-label text-dark">
                                             Rencana Semester Selanjutnya
                                         </label>
-                                        <textarea class="form-control monitoring" id="deskripsi_rencana" autocomplete="off" wire:model.debounce='deskripsi_rencana' style="resize:none;" maxLength='500' placeholder="Ceritakan rencanamu di semester depan maks. 500 kata"></textarea>
+                                        <textarea class="form-control monitoring" id="deskripsi_rencana" autocomplete="off" wire:model.debounce='deskripsi_rencana' style="resize:none;" data-word-counter placeholder="Ceritakan rencanamu di semester depan maks. 500 kata"></textarea>
+                                        <small class="text-muted d-block text-end mb-1" data-word-count-for="deskripsi_rencana">0 / 500 kata</small>
                                         <span class="required text-danger">@error('deskripsi_rencana') {{ $message }} @enderror</span>
                                     </div>
                                 </div>
@@ -306,6 +309,51 @@
                 input.value = value;
             }
 
+            // Penghitung dan pembatas maksimal 500 kata untuk tiga textarea monitoring.
+            const MAX_MONITORING_WORDS = 500;
+
+            function getWordCount(value) {
+                const trimmed = value.trim();
+                return trimmed ? trimmed.split(/\s+/u).length : 0;
+            }
+
+            function updateMonitoringWordCounter(textarea) {
+                const counter = document.querySelector(
+                    `[data-word-count-for="${textarea.id}"]`
+                );
+
+                if (!counter) return;
+
+                const count = getWordCount(textarea.value);
+                counter.textContent = `${count} / ${MAX_MONITORING_WORDS} kata`;
+                counter.classList.toggle('text-danger', count >= MAX_MONITORING_WORDS);
+                counter.classList.toggle('text-muted', count < MAX_MONITORING_WORDS);
+            }
+
+            function initMonitoringWordCounters() {
+                document.querySelectorAll('textarea[data-word-counter]').forEach(textarea => {
+                    updateMonitoringWordCounter(textarea);
+                });
+            }
+
+            // Capture dijalankan sebelum listener input Livewire agar nilai yang
+            // sudah dibatasi ikut tersinkron ke komponen Livewire.
+            document.addEventListener('input', function (event) {
+                const textarea = event.target;
+
+                if (!textarea.matches('textarea[data-word-counter]')) return;
+
+                const words = textarea.value.trim()
+                    ? textarea.value.trim().split(/\s+/u)
+                    : [];
+
+                if (words.length > MAX_MONITORING_WORDS) {
+                    textarea.value = words.slice(0, MAX_MONITORING_WORDS).join(' ');
+                }
+
+                updateMonitoringWordCounter(textarea);
+            }, true);
+
             function initSelectPicker() {
                 $('#bootstrap-select').selectpicker();
 
@@ -317,10 +365,12 @@
 
             document.addEventListener('livewire:load', function () {
                 initSelectPicker();
+                initMonitoringWordCounters();
             });
 
             document.addEventListener('livewire:update', function () {
                 initSelectPicker();
+                initMonitoringWordCounters();
             });
 
             $('#semester-select').on('changed.bs.select', function () {
